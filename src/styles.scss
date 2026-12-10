@@ -1,0 +1,6 @@
+@import 'admin-lte/dist/css/adminlte.min.css';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+
+html, body { min-height: 100%; }
+body { margin: 0; }
+.app-main { min-height: calc(100vh - 106px); }
