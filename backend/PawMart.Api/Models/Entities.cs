@@ -83,6 +83,7 @@ public sealed class TransaksiPenjualan : IEntity
     public decimal Subtotal { get; set; }
     public decimal Ppn { get; set; }
     public decimal GrandTotal { get; set; }
+    public bool StockDeducted { get; set; }
     public Pelanggan? Pelanggan { get; set; }
     [JsonIgnore] public Users? User { get; set; }
     public ICollection<DetailTransaksi> DetailTransaksis { get; set; } = new List<DetailTransaksi>();

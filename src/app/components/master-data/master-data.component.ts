@@ -81,17 +81,43 @@ const RESOURCES: Record<string, ResourceDefinition> = {
         </form>
       </div>
       <div class="alert alert-danger" *ngIf="error">{{ error }}</div>
-      <div class="card"><div class="card-header"><h3 class="card-title">Daftar {{ definition?.title }}</h3></div>
+      <div class="card">
+        <div class="card-header d-flex align-items-center flex-wrap">
+          <h3 class="card-title me-auto">Daftar {{ definition?.title }}</h3>
+          <select class="form-control form-control-sm master-search-field" aria-label="Filter berdasarkan kolom"
+            [value]="searchField" (change)="setSearchField($event)">
+            <option value="all">Semua kolom</option>
+            <option *ngFor="let field of definition?.fields" [value]="field.key">{{ field.label }}</option>
+          </select>
+          <input #masterSearch class="form-control form-control-sm master-search" type="search" aria-label="Cari data"
+            placeholder="Cari data..." [value]="search" (input)="setSearch($event)">
+        </div>
         <div class="card-body table-responsive p-0"><table class="table table-hover text-nowrap">
-          <thead><tr><th *ngFor="let field of definition?.fields">{{ field.label }}</th><th>Aksi</th></tr></thead>
-          <tbody><tr *ngFor="let row of rows">
+          <thead><tr><th *ngFor="let field of definition?.fields">
+            <button type="button" class="filter-button" [class.active]="searchField === field.key"
+              (click)="selectSearchField(field.key, masterSearch)">{{ field.label }}</button>
+            <button type="button" class="sort-button" [attr.aria-label]="'Urutkan berdasarkan ' + field.label"
+              [title]="'Urutkan berdasarkan ' + field.label" (click)="sortBy(field)">
+              {{ sortKey === field.key ? sortAscending ? '▲' : '▼' : '↕' }}
+            </button>
+          </th><th>Aksi</th></tr></thead>
+          <tbody><tr *ngFor="let row of filteredRows">
             <td *ngFor="let field of definition?.fields">{{ displayValue(row, field) }}</td>
             <td><button class="btn btn-sm btn-info me-1" (click)="edit(row)">Edit</button><button class="btn btn-sm btn-danger" (click)="remove(row)">Hapus</button></td>
-          </tr><tr *ngIf="rows.length === 0"><td [attr.colspan]="(definition?.fields?.length || 0) + 1" class="text-center text-muted p-4">Tidak ada data.</td></tr></tbody>
+          </tr><tr *ngIf="filteredRows.length === 0"><td [attr.colspan]="(definition?.fields?.length || 0) + 1" class="text-center text-muted p-4">
+            {{ rows.length === 0 ? 'Tidak ada data.' : 'Data tidak ditemukan.' }}
+          </td></tr></tbody>
         </table></div>
       </div>
     </div></section>
   `,
+  styles: [`
+    .master-search { width: min(100%, 280px); }
+    .master-search-field { width: min(100%, 190px); margin-right: .5rem; }
+    .sort-button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+    .filter-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .filter-button.active { color: #0d6efd; }
+  `],
 })
 export class MasterDataComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -106,6 +132,33 @@ export class MasterDataComponent implements OnInit {
   editingId = 0;
   busy = false;
   error = '';
+  search = '';
+  searchField = 'all';
+  sortKey = '';
+  sortAscending = true;
+
+  get filteredRows(): MasterRecord[] {
+    const query = this.search.trim().toLocaleLowerCase();
+    const fields = this.definition?.fields || [];
+    const rows = this.rows.filter((row) => {
+      if (!query) return true;
+      const searchableFields = this.searchField === 'all'
+        ? fields
+        : fields.filter((field) => field.key === this.searchField);
+      return searchableFields.some((field) =>
+        String(this.displayValue(row, field)).toLocaleLowerCase().includes(query));
+    });
+    const sortField = fields.find((field) => field.key === this.sortKey);
+    if (!sortField) return rows;
+    return rows.sort((a, b) => {
+      const left = this.displayValue(a, sortField);
+      const right = this.displayValue(b, sortField);
+      const comparison = sortField.type === 'number'
+        ? Number(left) - Number(right)
+        : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+      return this.sortAscending ? comparison : -comparison;
+    });
+  }
 
   ngOnInit(): void {
     this.loadOptions();
@@ -124,6 +177,10 @@ export class MasterDataComponent implements OnInit {
     const definition = RESOURCES[key];
     if (this.definition?.resource === definition?.resource) return;
     this.definition = definition;
+    this.search = '';
+    this.searchField = 'all';
+    this.sortKey = '';
+    this.sortAscending = true;
     this.reset();
     if (definition) this.load();
   }
@@ -171,6 +228,27 @@ export class MasterDataComponent implements OnInit {
       return this.optionsFor(field).find((option) => option.id === Number(value))?.label || String(value);
     }
     return value;
+  }
+
+  setSearch(event: Event): void {
+    this.search = (event.target as HTMLInputElement).value;
+  }
+
+  setSearchField(event: Event): void {
+    this.searchField = (event.target as HTMLSelectElement).value;
+  }
+
+  selectSearchField(key: string, searchInput: HTMLInputElement): void {
+    this.searchField = key;
+    searchInput.focus();
+  }
+
+  sortBy(field: FieldDefinition): void {
+    if (this.sortKey === field.key) this.sortAscending = !this.sortAscending;
+    else {
+      this.sortKey = field.key;
+      this.sortAscending = true;
+    }
   }
 
   isRequired(key: string): boolean {

@@ -8,6 +8,8 @@ export interface AuthUser {
   username: string;
   namaLengkap: string;
   role: string;
+  accessToken: string;
+  expiresAt: string;
 }
 
 interface LoginRequest {
@@ -36,7 +38,13 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    return this.currentUser() !== null;
+    const user = this.currentUser();
+    if (!user) return false;
+    if (Date.parse(user.expiresAt) <= Date.now()) {
+      this.logout();
+      return false;
+    }
+    return true;
   }
 
   private readStoredUser(): AuthUser | null {
@@ -50,7 +58,13 @@ export class AuthService {
       if (typeof user.id !== 'number'
         || typeof user.username !== 'string'
         || typeof user.namaLengkap !== 'string'
-        || typeof user.role !== 'string') return null;
+        || typeof user.role !== 'string'
+        || typeof user.accessToken !== 'string'
+        || typeof user.expiresAt !== 'string'
+        || !Number.isFinite(Date.parse(user.expiresAt))) {
+        sessionStorage.removeItem(this.storageKey);
+        return null;
+      }
       return user as AuthUser;
     } catch {
       sessionStorage.removeItem(this.storageKey);

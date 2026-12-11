@@ -27,8 +27,10 @@ import { AuthService } from './services/auth.service';
             <nav class="mt-2">
               <ul class="nav sidebar-menu flex-column" role="menu">
                 <li class="nav-item"><a routerLink="/dashboard" routerLinkActive="active" class="nav-link"><i class="nav-icon fas fa-chart-pie"></i><p>Dashboard</p></a></li>
-                <li class="nav-header">MASTER DATA</li>
-                <li class="nav-item" *ngFor="let item of masterMenu"><a [routerLink]="item.path" routerLinkActive="active" class="nav-link"><i [class]="item.icon + ' nav-icon'"></i><p>{{ item.label }}</p></a></li>
+                @if (auth.currentUser()?.role?.toLocaleLowerCase() === 'admin') {
+                  <li class="nav-header">MASTER DATA</li>
+                  <li class="nav-item" *ngFor="let item of masterMenu"><a [routerLink]="item.path" routerLinkActive="active" class="nav-link"><i [class]="item.icon + ' nav-icon'"></i><p>{{ item.label }}</p></a></li>
+                }
                 <li class="nav-header">TRANSAKSI</li>
                 <li class="nav-item"><a routerLink="/transaksi-penjualan" routerLinkActive="active" class="nav-link"><i class="nav-icon fas fa-cash-register"></i><p>Transaksi Penjualan</p></a></li>
               </ul>

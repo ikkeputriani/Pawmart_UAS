@@ -32,11 +32,6 @@ import { AuthService } from '../../services/auth.service';
                 {{ busy ? 'Memeriksa...' : 'Login' }}
               </button>
             </form>
-            <div class="demo-hint mt-4">
-              <strong>Akun demo</strong>
-              <div>Admin: <code>admin</code> / <code>admin123</code></div>
-              <div>Kasir: <code>kasir</code> / <code>kasir123</code></div>
-            </div>
           </div>
         </div>
         <p class="text-center text-muted">PawMart Commerce - Penjualan &amp; Kebutuhan Hewan Peliharaan</p>
@@ -46,7 +41,6 @@ import { AuthService } from '../../services/auth.service';
   styles: [`
     .login-page { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: #f4f6f9; }
     .login-box { width: min(100%, 400px); }
-    .demo-hint { padding: .85rem 1rem; border-radius: .35rem; background: #f4f6f9; line-height: 1.7; }
   `],
 })
 export class LoginComponent {

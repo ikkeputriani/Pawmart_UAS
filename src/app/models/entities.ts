@@ -69,6 +69,7 @@ export interface TransaksiPenjualan {
   subtotal: number;
   ppn: number;
   grandTotal: number;
+  stockDeducted?: boolean;
   pelanggan?: Pelanggan | null;
   detailTransaksis: DetailTransaksi[];
 }

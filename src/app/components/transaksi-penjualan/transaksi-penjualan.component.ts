@@ -8,7 +8,7 @@ import { DetailTransaksiInput, JenisHewan, KategoriProduk, Pelanggan, ProdukPets
 import { JenisHewanService, KategoriProdukService, PelangganService, ProdukPetshopService } from '../../services/entities.service';
 import { TransaksiPenjualanService } from '../../services/transaksi-penjualan.service';
 
-type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
+type SortKey = 'noInvoice' | 'tanggalTransaksi' | 'pelanggan' | 'produk' | 'subtotal' | 'ppn' | 'grandTotal';
 
 @Component({
   selector: 'app-transaksi-penjualan',
@@ -46,10 +46,14 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
               </div>
               <div class="form-group col-lg-4 col-md-6">
                 <label for="product">Produk Petshop</label>
-                <select id="product" class="form-control" formControlName="produkPetshopId">
-                  <option [ngValue]="0">Pilih produk</option>
-                  <option *ngFor="let product of products" [ngValue]="product.id">{{ product.namaProduk }}</option>
-                </select>
+                <input id="product" class="form-control" type="text" list="product-options"
+                  placeholder="Ketik nama atau kode produk" [value]="productSearchText"
+                  [disabled]="form.controls.produkPetshopId.disabled"
+                  (input)="setProductSearch($event)" autocomplete="off">
+                <datalist id="product-options">
+                  <option *ngFor="let product of products" [value]="productOptionLabel(product)"></option>
+                </datalist>
+                <small class="text-danger" *ngIf="productSelectionError">{{ productSelectionError }}</small>
               </div>
               <div class="form-group col-lg-4 col-md-6">
                 <label for="unitPrice">Harga Satuan</label>
@@ -58,11 +62,14 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
               <div class="form-group col-lg-4 col-md-6">
                 <label for="qty">Jumlah Beli (Qty)</label>
                 <input id="qty" class="form-control" type="number" min="1" formControlName="qty">
+                <small class="text-danger" *ngIf="hasInsufficientStock">
+                  Stok tidak mencukupi. Tersedia {{ selectedProduct ? availableStock(selectedProduct) : 0 }}.
+                </small>
               </div>
             </div>
             <div class="product-meta" *ngIf="selectedProduct">
               <span><strong>Brand:</strong> {{ selectedProduct.brandSupplier?.namaBrand || '—' }}</span>
-              <span><strong>Sisa stok:</strong> {{ selectedProduct.stok }}</span>
+              <span><strong>Sisa stok:</strong> {{ availableStock(selectedProduct) }}</span>
               <span><strong>Kemasan:</strong> {{ selectedProduct.beratKemasan }} kg</span>
             </div>
             <div class="row mt-2">
@@ -80,7 +87,7 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
             </div>
           </div>
           <div class="card-footer">
-            <button type="submit" class="btn btn-primary" [disabled]="saving || form.invalid || !selectedProduct">
+            <button type="submit" class="btn btn-primary" [disabled]="saving || form.invalid || !selectedProduct || hasInsufficientStock">
               {{ saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Transaksi' }}
             </button>
             <button type="button" class="btn btn-secondary ms-2" (click)="resetForm()">Batal</button>
@@ -92,7 +99,19 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
         <div class="card-header d-flex align-items-center flex-wrap">
           <h3 class="card-title me-auto">Daftar Transaksi</h3>
           <div class="card-tools d-flex">
-            <input class="form-control form-control-sm search-input" type="search" placeholder="Cari invoice, pelanggan, produk..." [value]="search" (input)="setSearch($event)">
+            <select class="form-control form-control-sm filter-select" aria-label="Filter berdasarkan kolom"
+              [value]="searchField" (change)="setSearchField($event)">
+              <option value="all">Semua kolom</option>
+              <option value="noInvoice">No. Invoice</option>
+              <option value="tanggalTransaksi">Tanggal Transaksi</option>
+              <option value="pelanggan">Pelanggan</option>
+              <option value="produk">Produk</option>
+              <option value="subtotal">Subtotal</option>
+              <option value="ppn">PPN</option>
+              <option value="grandTotal">Grand Total</option>
+            </select>
+            <input #transactionSearch class="form-control form-control-sm search-input" type="search"
+              placeholder="Cari data transaksi..." [value]="search" (input)="setSearch($event)">
             <button *ngIf="selectedIds.size" class="btn btn-danger btn-sm ms-2 text-nowrap" (click)="bulkDelete()">Hapus Terpilih ({{ selectedIds.size }})</button>
           </div>
         </div>
@@ -100,11 +119,13 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
           <table class="table table-hover text-nowrap">
             <thead><tr>
               <th><input type="checkbox" aria-label="Pilih semua transaksi" [checked]="allVisibleSelected" (change)="toggleAll($event)"></th>
-              <th>No. Invoice</th><th>Tanggal Transaksi <button class="sort-button" (click)="sortBy('tanggalTransaksi')">↕</button></th>
-              <th>Pelanggan</th><th>Produk</th>
-              <th>Subtotal <button class="sort-button" (click)="sortBy('subtotal')">↕</button></th>
-              <th>PPN <button class="sort-button" (click)="sortBy('ppn')">↕</button></th>
-              <th>Grand Total <button class="sort-button" (click)="sortBy('grandTotal')">↕</button></th><th>Aksi</th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'noInvoice'" (click)="selectSearchField('noInvoice', transactionSearch)">No. Invoice</button> <button class="sort-button" (click)="sortBy('noInvoice')">{{ sortIndicator('noInvoice') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'tanggalTransaksi'" (click)="selectSearchField('tanggalTransaksi', transactionSearch)">Tanggal Transaksi</button> <button class="sort-button" (click)="sortBy('tanggalTransaksi')">{{ sortIndicator('tanggalTransaksi') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'pelanggan'" (click)="selectSearchField('pelanggan', transactionSearch)">Pelanggan</button> <button class="sort-button" (click)="sortBy('pelanggan')">{{ sortIndicator('pelanggan') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'produk'" (click)="selectSearchField('produk', transactionSearch)">Produk</button> <button class="sort-button" (click)="sortBy('produk')">{{ sortIndicator('produk') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'subtotal'" (click)="selectSearchField('subtotal', transactionSearch)">Subtotal</button> <button class="sort-button" (click)="sortBy('subtotal')">{{ sortIndicator('subtotal') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'ppn'" (click)="selectSearchField('ppn', transactionSearch)">PPN</button> <button class="sort-button" (click)="sortBy('ppn')">{{ sortIndicator('ppn') }}</button></th>
+                <th><button type="button" class="filter-button" [class.active]="searchField === 'grandTotal'" (click)="selectSearchField('grandTotal', transactionSearch)">Grand Total</button> <button class="sort-button" (click)="sortBy('grandTotal')">{{ sortIndicator('grandTotal') }}</button></th><th>Aksi</th>
             </tr></thead>
             <tbody>
               <tr *ngFor="let transaction of filteredTransactions">
@@ -126,9 +147,15 @@ type SortKey = 'tanggalTransaksi' | 'subtotal' | 'ppn' | 'grandTotal';
   `,
   styles: [`
     .product-meta { display: flex; gap: 1.5rem; flex-wrap: wrap; padding: .65rem .8rem; background: #f4f6f9; border-radius: .25rem; }
-    .search-input { min-width: 260px; }
+    .search-input { min-width: 220px; }
+    .filter-select { width: 185px; margin-right: .5rem; }
     .sort-button { border: 0; background: transparent; color: inherit; cursor: pointer; }
-    @media (max-width: 575px) { .search-input { min-width: 180px; } }
+    .filter-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .filter-button.active { color: #0d6efd; }
+    @media (max-width: 575px) {
+      .search-input { min-width: 180px; }
+      .filter-select { width: 150px; }
+    }
   `],
 })
 export class TransaksiPenjualanComponent implements OnInit {
@@ -155,6 +182,9 @@ export class TransaksiPenjualanComponent implements OnInit {
   products: ProdukPetshop[] = [];
   customers: Pelanggan[] = [];
   transactions: TransaksiPenjualan[] = [];
+  productSearchText = '';
+  productSelectionError = '';
+  editingStockAdjustments = new Map<number, number>();
   selectedProduct?: ProdukPetshop;
   unitPrice = 0;
   subtotal = 0;
@@ -166,29 +196,39 @@ export class TransaksiPenjualanComponent implements OnInit {
   saving = false;
   error = '';
   search = '';
+  searchField: 'all' | SortKey = 'all';
   sortKey: SortKey = 'tanggalTransaksi';
   sortAscending = false;
   selectedIds = new Set<number>();
 
   get filteredTransactions(): TransaksiPenjualan[] {
     const query = this.search.trim().toLocaleLowerCase();
-    return this.transactions
-      .filter((tx) => !query || tx.noInvoice.toLocaleLowerCase().includes(query)
-        || (tx.pelanggan?.namaPelanggan || '').toLocaleLowerCase().includes(query)
-        || tx.detailTransaksis.some((detail) => (detail.produkPetshop?.namaProduk || '').toLocaleLowerCase().includes(query)))
-      .sort((a, b) => {
-        const left = a[this.sortKey];
-        const right = b[this.sortKey];
-        const result = this.sortKey === 'tanggalTransaksi'
-          ? new Date(left).getTime() - new Date(right).getTime()
-          : Number(left) - Number(right);
-        return this.sortAscending ? result : -result;
-      });
+    const filtered = this.transactions.filter((transaction) => {
+      if (!query) return true;
+      const keys: SortKey[] = this.searchField === 'all'
+        ? ['noInvoice', 'tanggalTransaksi', 'pelanggan', 'produk', 'subtotal', 'ppn', 'grandTotal']
+        : [this.searchField];
+      return keys.some((key) => this.transactionSearchValues(transaction, key)
+        .some((value) => value.toLocaleLowerCase().includes(query)));
+    });
+    return filtered.sort((a, b) => {
+      const left = this.transactionSortValue(a, this.sortKey);
+      const right = this.transactionSortValue(b, this.sortKey);
+      const result = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+      return this.sortAscending ? result : -result;
+    });
   }
 
   get allVisibleSelected(): boolean {
     return this.filteredTransactions.length > 0
       && this.filteredTransactions.every((transaction) => this.selectedIds.has(transaction.id));
+  }
+
+  get hasInsufficientStock(): boolean {
+    return !!this.selectedProduct
+      && this.form.controls.qty.value > this.availableStock(this.selectedProduct);
   }
 
   ngOnInit(): void {
@@ -215,6 +255,8 @@ export class TransaksiPenjualanComponent implements OnInit {
   private onAnimalChanged(id: number): void {
     this.categories = [];
     this.products = [];
+    this.productSearchText = '';
+    this.productSelectionError = '';
     this.selectedProduct = undefined;
     this.unitPrice = 0;
     this.clearTotals();
@@ -232,6 +274,8 @@ export class TransaksiPenjualanComponent implements OnInit {
 
   private onCategoryChanged(id: number): void {
     this.products = [];
+    this.productSearchText = '';
+    this.productSelectionError = '';
     this.selectedProduct = undefined;
     this.unitPrice = 0;
     this.clearTotals();
@@ -246,9 +290,46 @@ export class TransaksiPenjualanComponent implements OnInit {
   }
 
   private onProductChanged(id: number): void {
-    this.selectedProduct = this.products.find((product) => product.id === id);
+    const product = this.products.find((item) => item.id === id);
+    if (product && this.availableStock(product) < 1) {
+      this.selectedProduct = undefined;
+      this.productSearchText = this.productOptionLabel(product);
+      this.productSelectionError = `Stok ${product.namaProduk} habis dan tidak bisa digunakan.`;
+    } else {
+      this.selectedProduct = product;
+      this.productSelectionError = '';
+      if (product) this.productSearchText = this.productOptionLabel(product);
+    }
     this.unitPrice = this.selectedProduct?.hargaSatuan || 0;
     this.calculate();
+  }
+
+  productOptionLabel(product: ProdukPetshop): string {
+    return `${product.namaProduk} (${product.kodeProduk}) - sisa stok: ${this.availableStock(product)}`;
+  }
+
+  availableStock(product: ProdukPetshop): number {
+    return product.stok + (this.editingStockAdjustments.get(product.id) || 0);
+  }
+
+  setProductSearch(event: Event): void {
+    const query = (event.target as HTMLInputElement).value.trim().toLocaleLowerCase();
+    this.productSearchText = (event.target as HTMLInputElement).value;
+    const matches = this.products.filter((product) => {
+      const name = product.namaProduk.toLocaleLowerCase();
+      const code = product.kodeProduk.toLocaleLowerCase();
+      return this.productOptionLabel(product).toLocaleLowerCase() === query
+        || name === query
+        || code === query;
+    });
+    const product = matches.length === 1 ? matches[0] : undefined;
+    if (product && this.availableStock(product) < 1) {
+      this.form.controls.produkPetshopId.setValue(0);
+      this.productSelectionError = `Stok ${product.namaProduk} habis dan tidak bisa digunakan.`;
+      return;
+    }
+    this.productSelectionError = '';
+    this.form.controls.produkPetshopId.setValue(product?.id || 0);
   }
 
   private calculate(): void {
@@ -287,6 +368,17 @@ export class TransaksiPenjualanComponent implements OnInit {
       const animalCategories = await firstValueFrom(this.categoryApi.byHewan(animalId));
       this.categories = animalCategories;
       this.products = products;
+      this.productSearchText = '';
+      this.productSelectionError = '';
+      this.editingStockAdjustments.clear();
+      if (transaction.stockDeducted) {
+        for (const item of transaction.detailTransaksis) {
+          this.editingStockAdjustments.set(
+            item.produkPetshopId,
+            (this.editingStockAdjustments.get(item.produkPetshopId) || 0) + item.jumlahBeli,
+          );
+        }
+      }
       this.form.controls.jenisHewanId.setValue(animalId, { emitEvent: false });
       this.form.controls.kategoriProdukId.enable({ emitEvent: false });
       this.form.controls.kategoriProdukId.setValue(category.id, { emitEvent: false });
@@ -319,6 +411,10 @@ export class TransaksiPenjualanComponent implements OnInit {
       return;
     }
     const value = this.form.getRawValue();
+    if (value.qty > this.availableStock(this.selectedProduct)) {
+      this.error = `Stok ${this.selectedProduct.namaProduk} tidak mencukupi. Tersedia ${this.availableStock(this.selectedProduct)}.`;
+      return;
+    }
     const request: TransaksiInput = {
       noInvoice: this.currentInvoice || null,
       tanggalTransaksi: new Date(value.tanggalTransaksi).toISOString(),
@@ -375,9 +471,49 @@ export class TransaksiPenjualanComponent implements OnInit {
     this.search = (event.target as HTMLInputElement).value;
   }
 
+  setSearchField(event: Event): void {
+    this.searchField = (event.target as HTMLSelectElement).value as 'all' | SortKey;
+  }
+
+  selectSearchField(key: SortKey, searchInput: HTMLInputElement): void {
+    this.searchField = key;
+    searchInput.focus();
+  }
+
   sortBy(key: SortKey): void {
     if (this.sortKey === key) this.sortAscending = !this.sortAscending;
     else { this.sortKey = key; this.sortAscending = true; }
+  }
+
+  sortIndicator(key: SortKey): string {
+    return this.sortKey === key ? this.sortAscending ? '▲' : '▼' : '↕';
+  }
+
+  private transactionSearchValues(transaction: TransaksiPenjualan, key: SortKey): string[] {
+    switch (key) {
+      case 'noInvoice': return [transaction.noInvoice];
+      case 'tanggalTransaksi': return [
+        transaction.tanggalTransaksi,
+        new Date(transaction.tanggalTransaksi).toLocaleString('id-ID'),
+      ];
+      case 'pelanggan': return [transaction.pelanggan?.namaPelanggan || ''];
+      case 'produk': return [this.productSummary(transaction)];
+      case 'subtotal': return [String(transaction.subtotal), this.rupiah(transaction.subtotal)];
+      case 'ppn': return [String(transaction.ppn), this.rupiah(transaction.ppn)];
+      case 'grandTotal': return [String(transaction.grandTotal), this.rupiah(transaction.grandTotal)];
+    }
+  }
+
+  private transactionSortValue(transaction: TransaksiPenjualan, key: SortKey): number | string {
+    switch (key) {
+      case 'noInvoice': return transaction.noInvoice;
+      case 'tanggalTransaksi': return new Date(transaction.tanggalTransaksi).getTime();
+      case 'pelanggan': return transaction.pelanggan?.namaPelanggan || '';
+      case 'produk': return this.productSummary(transaction);
+      case 'subtotal': return transaction.subtotal;
+      case 'ppn': return transaction.ppn;
+      case 'grandTotal': return transaction.grandTotal;
+    }
   }
 
   productSummary(transaction: TransaksiPenjualan): string {
@@ -398,6 +534,9 @@ export class TransaksiPenjualanComponent implements OnInit {
     this.form.controls.produkPetshopId.disable({ emitEvent: false });
     this.categories = [];
     this.products = [];
+    this.productSearchText = '';
+    this.productSelectionError = '';
+    this.editingStockAdjustments.clear();
     this.selectedProduct = undefined;
     this.unitPrice = 0;
     this.clearTotals();

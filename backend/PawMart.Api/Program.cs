@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PawMart.Api.Data;
 using PawMart.Api.Models;
+using PawMart.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services
@@ -18,13 +19,15 @@ builder.Services
 builder.Services.AddDbContext<PawMartDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("PawMart")
         ?? "Data Source=pawmart.db"));
+builder.Services.AddSingleton<ApiSessionStore>();
 builder.Services.AddCors(options => options.AddPolicy("Angular", policy =>
-    policy.WithOrigins("http://localhost:4200")
+    policy.WithOrigins("http://localhost:4200", "http://127.0.0.1:4200")
         .AllowAnyHeader()
         .AllowAnyMethod()));
 
 var app = builder.Build();
 app.UseCors("Angular");
+app.UseMiddleware<ApiAuthorizationMiddleware>();
 app.MapControllers();
 
 using (var scope = app.Services.CreateScope())

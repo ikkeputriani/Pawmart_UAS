@@ -2049,6 +2049,9 @@ namespace PawMart.Api.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("StockDeducted")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
@@ -2079,6 +2082,7 @@ namespace PawMart.Api.Migrations
                             NoInvoice = "INV-20260601-001",
                             PelangganId = 1,
                             Ppn = 7125m,
+                            StockDeducted = false,
                             Subtotal = 285000m,
                             TanggalTransaksi = new DateTime(2026, 6, 1, 10, 0, 0, 0, DateTimeKind.Unspecified),
                             UserId = 2
@@ -2091,6 +2095,7 @@ namespace PawMart.Api.Migrations
                             NoInvoice = "INV-20260602-001",
                             PelangganId = 2,
                             Ppn = 4900m,
+                            StockDeducted = false,
                             Subtotal = 196000m,
                             TanggalTransaksi = new DateTime(2026, 6, 2, 11, 30, 0, 0, DateTimeKind.Unspecified),
                             UserId = 2
@@ -2103,6 +2108,7 @@ namespace PawMart.Api.Migrations
                             NoInvoice = "INV-20260603-001",
                             PelangganId = 3,
                             Ppn = 1900m,
+                            StockDeducted = false,
                             Subtotal = 76000m,
                             TanggalTransaksi = new DateTime(2026, 6, 3, 13, 15, 0, 0, DateTimeKind.Unspecified),
                             UserId = 1
@@ -2115,6 +2121,7 @@ namespace PawMart.Api.Migrations
                             NoInvoice = "INV-20260604-001",
                             PelangganId = 4,
                             Ppn = 2900m,
+                            StockDeducted = false,
                             Subtotal = 116000m,
                             TanggalTransaksi = new DateTime(2026, 6, 4, 9, 45, 0, 0, DateTimeKind.Unspecified),
                             UserId = 2
@@ -2127,6 +2134,7 @@ namespace PawMart.Api.Migrations
                             NoInvoice = "INV-20260605-001",
                             PelangganId = 5,
                             Ppn = 875m,
+                            StockDeducted = false,
                             Subtotal = 35000m,
                             TanggalTransaksi = new DateTime(2026, 6, 5, 16, 20, 0, 0, DateTimeKind.Unspecified),
                             UserId = 1
